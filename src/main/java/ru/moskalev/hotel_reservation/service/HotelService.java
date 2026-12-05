@@ -30,6 +30,11 @@ public class HotelService {
     @Transactional
     public HotelResponse create(HotelCreateInput input) {
         var savedHotel = repository.save(hotelMapper.toEntity(input));
+
+        if (savedHotel.getName() == "Hilton") {
+            System.out.println("Found Hilton");
+        }
+
         return hotelMapper.toResponse(savedHotel);
     }
 
@@ -40,8 +45,7 @@ public class HotelService {
     }
 
     public Hotel getHotel(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException(HOTEL_NOT_FOUND_TEMPLATE.formatted(id)));
+        return repository.findById(id).orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -88,5 +92,9 @@ public class HotelService {
         grade.setRating(newRating);
 
         return gradeMapper.toResponse(grade, hotelId);
+    }
+
+    public boolean equals(Object o) {
+        return this.hashCode() == o.hashCode();
     }
 }
