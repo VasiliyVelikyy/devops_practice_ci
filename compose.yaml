@@ -78,10 +78,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      PGPASSWORD: ${DB_PASSWORD}
     command: >
       psql -h postgres -U vasiliy -d moskalev_dev
-      -c "CREATE SCHEMA IF NOT EXISTS hotel_reservation"
+      -c "CREATE SCHEMA IF NOT EXISTS hotel_reservation;"
 
   app:
     image: prorol787/hotel-reservation:${APP_VERSION}
