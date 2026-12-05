@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+
+[[rules]]
+id = "yaml-hardcoded-password"
+description = "Поиск хардкод пароля в YAML"
+regex = '''(?i)password\s*:\s*["']?[^$"'\s{][^"'\s]*["']?'''
+tags = ["password", "yaml"]
