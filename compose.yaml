@@ -4,20 +4,26 @@ services:
     restart: always
     environment:
       POSTGRES_USER: vasiliy
-      POSTGRES_PASSWORD: moskalev
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: moskalev_dev
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5432:5432"
     volumes:
       - ./pgdata:/var/lib/postgresql/data/pgdata
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U vasiliy -d moskalev_dev" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
 
   pgadmin:
     restart: always
     image: dpage/pgadmin4:latest
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@dev.ru
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
     ports:
       - "5050:80"
 
@@ -37,9 +43,15 @@ services:
       - --reserve-memory=0M
       - --node-id=0
       - --check=false
-      - --kafka-addr=0.0.0.0:9092
-      - --advertise-kafka-addr=localhost:9092
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://kafka:9092,external://localhost:19092
     restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   mongodb:
     image: mongo:7-jammy
@@ -50,8 +62,35 @@ services:
       - mongodb_data:/data/db
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  app:
+    image: prorol787/hotel-reservation:${APP_VERSION}
+    #    build:
+    #      context: .
+    #      dockerfile: Dockerfile
+    container_name: hotel-reservation
     restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_PASSWORD=${DB_PASSWORD}
+      - MONGO_PASSWORD=${MONGO_PASSWORD}
+    depends_on:
+       postgres:
+         condition: service_healthy
+       kafka:
+         condition: service_healthy
+       mongodb:
+         condition: service_healthy
 
 volumes:
   redpanda_data:
