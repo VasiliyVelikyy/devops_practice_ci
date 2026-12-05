@@ -2,17 +2,21 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: write
+  security-events: write
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/hotel-reservation
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -71,3 +75,35 @@ jobs:
           name: jacoco-report
           path: build/reports/jacoco/test/
           if-no-files-found: ignore
+
+      - name: Extract version from JAR
+        id: version
+        run: |
+          JAR_FILE=$(ls build/libs/hotel-reservation-*.jar 2>/dev/null | grep -vE '(-plain|-sources|-javadoc)\.jar$' | head -n 1)
+          VERSION=$(basename "$JAR_FILE" .jar | sed 's/^hotel-reservation-//')
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "app_version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Detected version: $VERSION"
+
+      - name: Build Docker image
+        run: |
+          docker build -t $DOCKER_IMAGE:$APP_VERSION .
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Run Docker Scout CVE scan
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.app_version }}
+          only-severities: critical,high
+          exit-code: true
+          sarif-file: scout-report.sarif
+
+      - name: Push Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push $DOCKER_IMAGE:$APP_VERSION
