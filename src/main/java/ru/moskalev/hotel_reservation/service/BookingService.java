@@ -78,7 +78,9 @@ public class BookingService {
                 toLocalDate(booking.getStartDate()),
                 toLocalDate(booking.getEndDate())));
 
-        return bookingMapper.toResponse(savedBooking);
+       var test= bookingMapper.toResponse(savedBooking);
+        log.info(test.toString());
+        return new BookingResponse(null,null,null,0,null,null);
     }
 
     @Transactional(readOnly = true)
